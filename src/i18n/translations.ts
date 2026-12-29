@@ -74,27 +74,31 @@ export interface Translations {
   jekashEarnedViaCard: string;
   fundingAutoApplyNote: string;
 
-  // Unified JEKash Pool Card
+  // Unified JEKash Pool Card (At-Checkout Smart Split-Funding Controls)
   unifiedJEKash: string;
+  pooledSummaryPill: string;
+  autoApplyToggleLabel: string;
+  applyNextSpendBtn: string;
+  applyNextSpendArmedBtn: string;
+  activateNextSpendCta: (amt: string) => string;
+  statusBothOff: string;
+  statusNextArmed: (amt: string) => string;
+  statusAutoActive: (amt: string) => string;
   autoOffsetOff: string;
   autoOffsetAll: string;
   autoOffsetMin: (threshold: number) => string;
   fxZeroPill: string;
   belowMinUnlock: (neededHkd: string) => string;
-  nextSwipeAutoHint: (spendableHkd: string) => string;
 
-  // Recent Activity & Statuses
+  // Recent Activity & Statuses (Strictly Read-Only History)
   recentActivity: string;
   filteredActivityTitle: (shortCard: string) => string;
   seeAllLedger: string;
   spendsCount: (count: number) => string;
-  offsetCta: (amt: string) => string;
-  minHkd1Pill: string;
   preAuthPendingHint: string;
   refundRecreditedHint: string;
-  autoSavedBadge: (amt: string) => string;
+  jekashSplitBadge: (amt: string) => string;
   netPaidInline: (amt: string) => string;
-  offsetDoneInline: (amt: string) => string;
   viaFundingTag: (shortCard: string) => string;
   statusLabels: Record<TxStatus, string>;
   autoSaveToastTitle: (saved: string, net: string) => string;
@@ -112,27 +116,27 @@ export interface Translations {
   currencyNotes: { HKD: string; JPY: string; USD: string };
   clause53Footnote: string;
 
-  // Tap-to-Offset & Peak-End Success Sheet
-  offsetEyebrow: string;
-  eligibleSpendLabel: (orig: string, hkdNote?: string) => string;
-  maxLabel: (amt: string) => string;
-  quickFull: string;
-  quickHalf: string;
-  quickTen: string;
-  drawPreviewTitle: string;
-  remainingAfterOffset: string;
-  confirmOffsetCta: (amt: string) => string;
-  stampPrefix: string;
-  stampSub: string;
-  peakEndCoffeeTitle: (amt: string) => string;
-  peakEndGenericTitle: (amt: string) => string;
-  peakEndRemaining: (amt: string) => string;
-  turnOnAutoOffset: string;
-  turnOnAutoOffsetSub: string;
+  // Next-Spend Activation Sheet (At-Checkout Setup)
+  activationEyebrow: string;
+  activationTitle: (amt: string) => string;
+  activationPoolSummaryLabel: string;
+  activationPoolFeeTag: string;
+  activationExplanation: (fundingLabel: string) => string;
+  activationPrimaryCta: string;
+  activationSecondaryCta: string;
   thresholdLabel: string;
   thresholdAll: string;
   thresholdTen: string;
   thresholdFifty: string;
+
+  // Checkout Savings Receipt Sheet (Peak-End Split-Funding Proof)
+  savingsEyebrow: string;
+  savingsHeadline: (amt: string) => string;
+  savingsSub: (fundingLabel: string) => string;
+  receiptJekashApplied: (count: number) => string;
+  receiptChargedToBank: (fundingLabel: string) => string;
+  receiptNewEarned: (ratePct: number) => string;
+  complianceSplitTag: string;
   setApplePayTitle: string;
   setApplePaySub: string;
   applePayConfirmedTitle: string;
@@ -323,24 +327,28 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       'JEKash auto-applies before charging this card when you pay with JEK Card.',
 
     unifiedJEKash: 'Unified JEKash',
-    autoOffsetOff: 'Priority Auto-Apply: Off',
+    pooledSummaryPill: '3 currencies · 0% pool fee',
+    autoApplyToggleLabel: 'Auto-Apply First',
+    applyNextSpendBtn: 'Apply to Next Spend',
+    applyNextSpendArmedBtn: 'Armed · Next Spend ✓',
+    activateNextSpendCta: (amt) => `Activate for Next Spend · ${amt}`,
+    statusBothOff: 'Auto-applies JEKash at checkout · Bank card pays the difference',
+    statusNextArmed: (amt) => `Armed for Next Spend · Up to ${amt} off at checkout`,
+    statusAutoActive: (amt) => `Auto-Apply Active · Next swipe saves up to ${amt}`,
+    autoOffsetOff: 'Auto-Apply: Off',
     autoOffsetAll: 'Auto-Apply: All',
     autoOffsetMin: (threshold) => `Auto-Apply: ≥ HK$${threshold}`,
     fxZeroPill: '0% FX',
-    belowMinUnlock: (needed) => `${needed} more to unlock your next instant offset`,
-    nextSwipeAutoHint: (pool) => `Next JEK Card swipe auto-applies up to ${pool} first`,
+    belowMinUnlock: (needed) => `${needed} more to unlock your next checkout offset`,
 
     recentActivity: 'JEK Card Activity',
     filteredActivityTitle: (shortCard) => `${shortCard} Activity`,
     seeAllLedger: 'All Ledger',
     spendsCount: (count) => `${count} txns`,
-    offsetCta: (amt) => `Offset ${amt}`,
-    minHkd1Pill: 'Min HK$1',
-    preAuthPendingHint: 'Hold · Offset unlocks when posted',
+    preAuthPendingHint: 'Hold · No split applied until settled',
     refundRecreditedHint: 'Refunded · JEKash re-credited',
-    autoSavedBadge: (amt) => `Auto-Saved ${amt}`,
+    jekashSplitBadge: (amt) => `JEKash -${amt}`,
     netPaidInline: (amt) => `Paid ${amt}`,
-    offsetDoneInline: (amt) => `Offset -${amt}`,
     viaFundingTag: (shortCard) => `via ${shortCard}`,
     statusLabels: {
       posted: 'Posted',
@@ -348,8 +356,8 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       'pre-auth': 'Pre-Auth',
       refunded: 'Refunded',
     },
-    autoSaveToastTitle: (saved, net) => `Auto-Saved ${saved} · Paid ${net}`,
-    autoSaveToastSub: (merchant) => `${merchant} · JEKash auto-applied before bank charge`,
+    autoSaveToastTitle: (saved, net) => `Saved ${saved} at Checkout · Paid ${net}`,
+    autoSaveToastSub: (merchant) => `${merchant} · Split at checkout · Bank paid difference`,
     merchants: {
       citysuper: { name: "City'super", location: 'IFC', short: "City'super" },
       cathay: { name: 'Cathay Pacific', location: 'HK', short: 'Cathay Pacific' },
@@ -372,11 +380,11 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
     },
 
     poolSheetTitle: 'Unified JEKash Pool',
-    poolSheetSub: 'Auto-pooled across 20+ currencies · 0% FX',
+    poolSheetSub: 'Auto-pooled across 20+ currencies · 0% pool fee',
     spendablePoolNow: 'Spendable Pool Now',
-    zeroFxBadge: '0% FX FEE',
+    zeroFxBadge: '0% POOL FEE',
     autoPoolRuleNote:
-      'Zero setup: matching currency draws first on foreign spends; all remaining balances auto-pool into HKD at 0% FX before charging your active funding card.',
+      'At checkout, matching currency draws first and remaining JEKash balances auto-pool into HKD at 0% pool fee. Your funding card pays only the difference.',
     currencyNames: {
       HKD: 'Hong Kong Dollar',
       JPY: 'Japanese Yen',
@@ -388,31 +396,31 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       USD: '1 USD = HK$7.80 · 0% FX',
     },
     clause53Footnote:
-      'Clause 5.3: Promotional loyalty credit for closed-loop JEK Card spend offset only. Non-withdrawable, non-transferable.',
+      'Clause 5.3: Promotional loyalty credit split at checkout for JEK Card spend only. Non-withdrawable, zero external refunds.',
 
-    offsetEyebrow: 'Tap-to-Offset',
-    eligibleSpendLabel: (orig, hkdNote) =>
-      `Eligible spend ${orig}${hkdNote ? ` (≈ ${hkdNote})` : ''}`,
-    maxLabel: (amt) => `Max ${amt}`,
-    quickFull: 'Full',
-    quickHalf: 'Half',
-    quickTen: 'HK$10',
-    drawPreviewTitle: 'Auto-Pooled Draw Preview',
-    remainingAfterOffset: 'Remaining after offset:',
-    confirmOffsetCta: (amt) => `Offset ${amt} Now`,
-    stampPrefix: 'OFFSET',
-    stampSub: 'Instant statement credit applied · 0% FX',
-    peakEndCoffeeTitle: (amt) => `${amt} Offset · Coffee's on JEKash`,
-    peakEndGenericTitle: (amt) => `${amt} Offset · Applied Instantly`,
-    peakEndRemaining: (amt) => `${amt} left · Ready for your next JEK Card swipe`,
-    turnOnAutoOffset: 'Turn on Priority Auto-Apply',
-    turnOnAutoOffsetSub: 'Apply JEKash first before charging your bank card',
+    activationEyebrow: 'AT-CHECKOUT SPLIT-FUNDING',
+    activationTitle: (amt) => `Use ${amt} on Your Next Spend`,
+    activationPoolSummaryLabel: 'Unified Pool Ready to Apply',
+    activationPoolFeeTag: '0% POOL FEE',
+    activationExplanation: (fundingLabel) =>
+      `Deducted automatically at checkout — your funding card (${fundingLabel}) pays only the difference. No switching funding sources, no refunds.`,
+    activationPrimaryCta: 'Turn On Auto-Apply JEKash First',
+    activationSecondaryCta: 'Apply to Next Spend Only',
     thresholdLabel: 'Auto-Apply Threshold',
     thresholdAll: 'All spends',
     thresholdTen: '≥ HK$10',
     thresholdFifty: '≥ HK$50',
+
+    savingsEyebrow: 'AT-CHECKOUT SAVINGS RECEIPT',
+    savingsHeadline: (amt) => `Saved ${amt} at Checkout`,
+    savingsSub: (fundingLabel) => `Automatically split with ${fundingLabel}`,
+    receiptJekashApplied: (count) =>
+      `JEKash Applied (${count} ${count === 1 ? 'currency' : 'currencies'} · 0% pool fee)`,
+    receiptChargedToBank: (fundingLabel) => `Charged to ${fundingLabel}`,
+    receiptNewEarned: (ratePct) => `New JEKash Earned (${ratePct.toFixed(1)}%)`,
+    complianceSplitTag: 'Split at checkout · No external refund · No overnight FX',
     setApplePayTitle: 'Set JEK Card as Default in Apple Pay',
-    setApplePaySub: 'Earn 0.5%–3.3% automatically on every tap',
+    setApplePaySub: 'Drag JEK Card to front in iOS Wallet to earn 0.5%–3.3% automatically',
     applePayConfirmedTitle: 'Default in Apple Pay ✓',
     applePayConfirmedSub: 'JEK Platinum JCB •••• 0094 active in iOS Wallet',
     setAction: 'Set',
@@ -469,20 +477,20 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
     clause54Lead: 'Clause 5.4 (0% FX Auto-Pooling):',
     clause54Body:
       'Accrued across 20+ supported currencies in original spend currency and auto-pooled seamlessly into HKD at 0% FX (matching currency draws first).',
-    authRuleLead: 'Auth vs Posted Settlement:',
+    authRuleLead: 'At-Checkout Split & Clearing:',
     authRuleBody:
-      'Authorized & Posted spends qualify for instant offset. Pre-Auth holds (e.g. hotel deposits) unlock once posted; refunds automatically re-credit applied JEKash.',
+      'JEKash splits automatically at checkout authorization (zero external bank refunds, zero overnight FX). Pre-Auth holds are never split; refunds automatically re-credit applied JEKash.',
 
     simBadge: 'Live Pitch Console',
     simTitle: 'Live Demo Simulator',
     simExpandBtn: 'Show Demo Simulator',
     goldenPathTitle: '5-Step Golden Path',
     goldenSteps: [
-      'Inspect Multi-Currency Pool (HK$59.04)',
-      'Simulate Pacific Coffee (+HK$1.44 Drop Hook)',
-      'Tap-to-Offset HK$48.00 (0% FX Pooling)',
-      'Enable Priority Auto-Apply / Apple Pay',
-      'Simulate HK Taxi → Auto-Save & <HK$1 Edge',
+      'Inspect Card Credentials & Pool (HK$59.04)',
+      'Simulate Pacific Coffee (+HK$1.44 → HK$60.48)',
+      'Activate Auto-Apply / Next Spend (HK$60.48)',
+      'Simulate HK Taxi → Checkout Split (-HK$60.48)',
+      'Verify <HK$1 Goal Bar & Apple Pay / JP Earn',
     ],
     simSectionTitle: 'Simulate Card Events',
     simCoffeeTitle: 'Simulate HK Spend · Pacific Coffee',
@@ -606,24 +614,28 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
     fundingAutoApplyNote: '使用 JEK 卡簽賬時，系統自動優先抵銷 JEKash，餘額方從此卡扣款。',
 
     unifiedJEKash: '統一 JEKash 結餘',
+    pooledSummaryPill: '3 幣種合併 · 0% 合併費',
+    autoApplyToggleLabel: '優先自動抵銷',
+    applyNextSpendBtn: '僅用於下一筆',
+    applyNextSpendArmedBtn: '已就緒 · 下一筆 ✓',
+    activateNextSpendCta: (amt) => `啟用下筆即時抵銷 · ${amt}`,
+    statusBothOff: '結賬時自動抵銷 JEKash · 餘額由資金卡補差',
+    statusNextArmed: (amt) => `下一筆已就緒 · 結賬立減最高 ${amt}`,
+    statusAutoActive: (amt) => `優先自動抵銷生效中 · 下次拍卡立省 ${amt}`,
     autoOffsetOff: '優先自動抵銷：關閉',
     autoOffsetAll: '自動抵銷：所有簽賬',
     autoOffsetMin: (threshold) => `自動抵銷：滿 HK$${threshold}`,
     fxZeroPill: '0% 匯差',
-    belowMinUnlock: (needed) => `再累積 ${needed} 即解鎖下次即時抵銷`,
-    nextSwipeAutoHint: (pool) => `下次拍 JEK 卡自動優先立減最多 ${pool}`,
+    belowMinUnlock: (needed) => `再累積 ${needed} 即解鎖下次結賬抵銷`,
 
     recentActivity: 'JEK 卡近期簽賬',
     filteredActivityTitle: (shortCard) => `${shortCard} 簽賬紀錄`,
     seeAllLedger: '全部總賬',
     spendsCount: (count) => `${count} 筆`,
-    offsetCta: (amt) => `抵銷 ${amt}`,
-    minHkd1Pill: '未滿 HK$1',
-    preAuthPendingHint: '預授權凍結中 · 結算後可抵銷',
+    preAuthPendingHint: '預授權凍結中 · 不作即時拆分抵銷',
     refundRecreditedHint: '已退款 · JEKash 已自動退回',
-    autoSavedBadge: (amt) => `自動節省 ${amt}`,
+    jekashSplitBadge: (amt) => `JEKash -${amt}`,
     netPaidInline: (amt) => `實付 ${amt}`,
-    offsetDoneInline: (amt) => `已抵銷 -${amt}`,
     viaFundingTag: (shortCard) => `經 ${shortCard}`,
     statusLabels: {
       posted: '已結算',
@@ -631,8 +643,8 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       'pre-auth': '預授權',
       refunded: '已退款',
     },
-    autoSaveToastTitle: (saved, net) => `自動節省 ${saved} · 實付 ${net}`,
-    autoSaveToastSub: (merchant) => `${merchant} · 已優先扣減 JEKash，餘額經銀行卡扣款`,
+    autoSaveToastTitle: (saved, net) => `付款當下立省 ${saved} · 實付 ${net}`,
+    autoSaveToastSub: (merchant) => `${merchant} · 結賬即時拆分 · 銀行卡僅扣差額`,
     merchants: {
       citysuper: { name: "City'super", location: 'IFC', short: "City'super" },
       cathay: { name: '國泰航空', location: '香港', short: '國泰航空' },
@@ -655,11 +667,11 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
     },
 
     poolSheetTitle: '多幣種自動合併明細',
-    poolSheetSub: '支援 20+ 種貨幣無縫自動合併 · 0% 匯差',
+    poolSheetSub: '支援 20+ 種貨幣無縫自動合併 · 0% 合併費',
     spendablePoolNow: '現時可用抵銷結餘',
-    zeroFxBadge: '0% 匯差',
+    zeroFxBadge: '0% 合併費',
     autoPoolRuleNote:
-      '免設定自動合併：外幣簽賬優先扣減同幣種餘額，其餘外幣 JEKash 自動以 0% 匯差併入港元抵銷，無須事前切換資金來源。',
+      '結賬當下自動優先扣減同幣種餘額，其餘外幣 JEKash 以 0% 匯差合併至港元抵銷，資金來源卡僅需支付差額。',
     currencyNames: {
       HKD: '港元（HKD）',
       JPY: '日圓（JPY）',
@@ -671,31 +683,30 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
       USD: '1 美元 = HK$7.80 · 0% 匯差',
     },
     clause53Footnote:
-      '推廣獎賞積分，僅限閉環 JEK Card 消費抵銷，不可提現或轉讓（條款 5.3）。',
+      '推廣獎賞積分，僅限於 JEK Card 結賬即時拆分抵銷，不可提現、無需外部退款（條款 5.3）。',
 
-    offsetEyebrow: '即時抵銷簽賬',
-    eligibleSpendLabel: (orig, hkdNote) =>
-      `合資格簽賬 ${orig}${hkdNote ? `（≈ ${hkdNote}）` : ''}`,
-    maxLabel: (amt) => `上限 ${amt}`,
-    quickFull: '全額',
-    quickHalf: '一半',
-    quickTen: 'HK$10',
-    drawPreviewTitle: '透明跨幣種自動扣減預覽（0% 匯差）',
-    remainingAfterOffset: '抵銷後尚餘結餘：',
-    confirmOffsetCta: (amt) => `確認即時抵銷 ${amt}`,
-    stampPrefix: '已抵銷',
-    stampSub: '即時扣減賬單金額 · 0% 匯差',
-    peakEndCoffeeTitle: (amt) => `已抵銷 ${amt} · 這杯咖啡由 JEKash 請客`,
-    peakEndGenericTitle: (amt) => `已抵銷 ${amt} · 即時完成抵銷`,
-    peakEndRemaining: (amt) => `尚餘 ${amt} · 下次拍卡即可使用`,
-    turnOnAutoOffset: '一鍵開啟優先自動抵銷',
-    turnOnAutoOffsetSub: '往後簽賬自動優先扣減 JEKash，餘額經銀行卡扣款',
+    activationEyebrow: '結賬智能拆分抵銷',
+    activationTitle: (amt) => `下筆消費即時抵銷 ${amt}`,
+    activationPoolSummaryLabel: '可即時合併抵銷結餘',
+    activationPoolFeeTag: '0% 合併費',
+    activationExplanation: (fundingLabel) =>
+      `結賬時系統自動優先扣減 JEKash，資金來源卡（${fundingLabel}）只需支付差額。免切換資金來源、無需事後退款。`,
+    activationPrimaryCta: '開啟優先自動抵銷 JEKash',
+    activationSecondaryCta: '僅用於下一筆消費',
     thresholdLabel: '自動抵銷門檻',
     thresholdAll: '所有簽賬',
     thresholdTen: '滿 HK$10',
     thresholdFifty: '滿 HK$50',
+
+    savingsEyebrow: '結賬即時立省憑證',
+    savingsHeadline: (amt) => `付款當下立省 ${amt}`,
+    savingsSub: (fundingLabel) => `已自動與 ${fundingLabel} 拆分付款`,
+    receiptJekashApplied: (count) => `已抵銷 JEKash（${count} 種貨幣 · 0% 合併費）`,
+    receiptChargedToBank: (fundingLabel) => `${fundingLabel} 實扣差額`,
+    receiptNewEarned: (ratePct) => `本筆新賺取 JEKash（${ratePct.toFixed(1)}%）`,
+    complianceSplitTag: '結賬即時拆分扣款 · 無需外部退款 · 無隔夜匯率風險',
     setApplePayTitle: '將 JEK Card 設為 Apple Pay 預設卡',
-    setApplePaySub: '每次簽賬自動賺取 0.5%–3.3% JEKash',
+    setApplePaySub: '於 iOS「銀包」將 JEK 卡拉至最前，每次拍卡自動賺取 0.5%–3.3%',
     applePayConfirmedTitle: '已設為 Apple Pay 預設卡 ✓',
     applePayConfirmedSub: 'JEK Platinum JCB •••• 0094 已於 iOS 銀包啟用',
     setAction: '設定',
@@ -752,20 +763,20 @@ export const TRANSLATIONS: Record<Lang, Translations> = {
     clause54Lead: '條款 5.4（20+ 幣種 0% 匯差自動合併）：',
     clause54Body:
       '支援 20+ 種貨幣按原幣種入賬，抵銷時自動以 0% 匯差無縫合併至港元使用（外幣消費自動優先扣減同幣種餘額）。',
-    authRuleLead: '已授權與預授權結算規則：',
+    authRuleLead: '結賬即時拆分與結算規則：',
     authRuleBody:
-      '「已授權」及「已結算」消費可即時抵銷；「預授權」按金（如酒店預授權）須待商戶結算後方可抵銷；如遇「已退款」，已抵銷之 JEKash 將自動退回賬戶。',
+      'JEKash 於付款授權當下自動拆分扣減，銀行卡只扣餘額（零外部退款、零隔夜匯率風險）。「預授權」按金不會觸發拆分；如遇「已退款」，已用之 JEKash 將自動退回。',
 
     simBadge: '現場簡報控制台',
     simTitle: '即時互動模擬器',
     simExpandBtn: '展開模擬器',
     goldenPathTitle: '5 步核心體驗路線',
     goldenSteps: [
-      '查看多幣種合併結餘（HK$59.04）',
-      '模擬太平洋咖啡簽賬（+HK$1.44 動效）',
-      '即時抵銷 HK$48.00（0% 匯差跨幣種）',
-      '開啟優先自動抵銷與預設 Apple Pay',
-      '模擬香港的士 → 自動節省與 <HK$1 狀態',
+      '查看卡號與多幣種結餘（HK$59.04）',
+      '模擬太平洋咖啡（+HK$1.44 → HK$60.48）',
+      '啟用優先自動抵銷／僅用於下一筆',
+      '模擬香港的士 → 結賬即時立省 HK$60.48',
+      '體驗 <HK$1 進度條與 Apple Pay／旅日入賬',
     ],
     simSectionTitle: '模擬簽賬與事件',
     simCoffeeTitle: '模擬香港簽賬 · 太平洋咖啡',

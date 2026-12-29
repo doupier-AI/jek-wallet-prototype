@@ -392,8 +392,8 @@ export const MotionLabView: React.FC<MotionLabViewProps> = ({
                         <span>
                           {t.merchants.coffee.name} · {t.merchants.coffee.location}
                         </span>
-                        <span className="rounded-full bg-[#C8FF2E] px-2.5 py-0.5 text-[9.5px] font-extrabold text-[#090C06]">
-                          {t.offsetCta('HK$48')}
+                        <span className="font-mono text-[10px] font-semibold text-[#C8FF2E]">
+                          +HK$1.44
                         </span>
                       </div>
                     </div>

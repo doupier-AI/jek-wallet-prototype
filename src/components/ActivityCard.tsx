@@ -3,7 +3,6 @@ import { motion } from 'framer-motion';
 import {
   Building2,
   Car,
-  Check,
   ChevronRight,
   Coffee,
   Plane,
@@ -14,23 +13,14 @@ import {
 } from 'lucide-react';
 import type { FundingSourceId, MerchantIconKind, Transaction, TxStatus } from '../types';
 import { useI18n } from '../i18n/I18nContext';
-import {
-  MIN_OFFSET_HKD,
-  formatEarnLabel,
-  formatHkd,
-  formatOrigAmount,
-  round2,
-} from '../utils/currency';
+import { formatEarnLabel, formatHkd, formatOrigAmount, round2 } from '../utils/currency';
 
 interface ActivityCardProps {
   transactions: Transaction[];
-  spendableHkd: number;
   /** When set, shows card-scoped activity for that funding source */
   filterFundingId?: FundingSourceId;
   /** Max rows to show in Wallet card (rest live in Me Complete Ledger) */
   maxRows?: number;
-  onSelectTransaction: (tx: Transaction) => void;
-  onOpenPoolSheet: () => void;
   onSeeAllLedger?: () => void;
 }
 
@@ -75,17 +65,17 @@ export const StatusPill: React.FC<{ status: TxStatus }> = ({ status }) => {
   );
 };
 
+/**
+ * Strictly read-only transaction activity feed (zero post-spend offsetting of past transactions).
+ * Displays realistic clearing statuses and clean At-Checkout split-funding receipts.
+ */
 export const ActivityCard: React.FC<ActivityCardProps> = ({
   transactions,
-  spendableHkd,
   filterFundingId,
   maxRows = 4,
-  onSelectTransaction,
-  onOpenPoolSheet,
   onSeeAllLedger,
 }) => {
   const { t } = useI18n();
-  const canOffset = spendableHkd >= MIN_OFFSET_HKD;
 
   const scoped = filterFundingId
     ? transactions.filter((tx) => tx.fundingSourceId === filterFundingId)
@@ -122,27 +112,14 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
 
       <div className="flex flex-col">
         {visible.map((tx) => {
-          const isOffsetDone = tx.offsetHkd > 0;
+          const hasSplit = tx.offsetHkd > 0;
           const isPreAuth = tx.status === 'pre-auth';
           const isRefund = Boolean(tx.isRefund || tx.status === 'refunded');
-          const isOffsettable = !isOffsetDone && !isPreAuth && !isRefund;
-          const remainingEligible = round2(Math.max(0, tx.amountHkd - tx.offsetHkd));
-          const maxApplicable = round2(Math.min(remainingEligible, spendableHkd));
-          const showPrimaryCta = isOffsettable && Boolean(tx.featured);
           const netPaid = round2(Math.max(0, tx.amountHkd - tx.offsetHkd));
           const m = t.merchants[tx.merchantKey];
           const merchantDisplay = `${m.name} · ${m.location}`;
           const timeDisplay = t.timeLabels[tx.timeKey];
           const sourceShort = t.fundingShortLabels[tx.fundingSourceId];
-
-          const handleRowClick = () => {
-            if (!isOffsettable) return;
-            if (!canOffset) {
-              onOpenPoolSheet();
-              return;
-            }
-            onSelectTransaction(tx);
-          };
 
           return (
             <motion.div
@@ -151,41 +128,29 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-              onClick={handleRowClick}
-              role={isOffsettable ? 'button' : undefined}
-              tabIndex={isOffsettable ? 0 : undefined}
-              onKeyDown={(e) => {
-                if ((e.key === 'Enter' || e.key === ' ') && isOffsettable) {
-                  e.preventDefault();
-                  handleRowClick();
-                }
-              }}
-              className={`group flex items-center justify-between gap-2.5 border-b border-white/[0.055] py-[10px] px-0.5 last:border-b-0 last:pb-0.5 first:pt-1 transition-colors ${
-                isOffsettable ? 'cursor-pointer rounded-[12px] hover:bg-white/[0.02]' : ''
-              } ${isPreAuth ? 'opacity-80' : ''}`}
+              className={`flex items-center justify-between gap-2.5 border-b border-white/[0.055] py-[10px] px-0.5 last:border-b-0 last:pb-0.5 first:pt-1 ${
+                isPreAuth ? 'opacity-80' : ''
+              }`}
             >
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <div
                   className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[12px] border ${
-                    showPrimaryCta && canOffset
-                      ? 'border-[#C8FF2E]/25 bg-gradient-to-b from-[#242A1E] to-[#171B14]'
-                      : isOffsetDone
-                        ? 'border-[#C8FF2E]/20 bg-[#1B2017]'
-                        : 'border-white/[0.075] bg-gradient-to-b from-[#222620] to-[#171A15]'
+                    hasSplit
+                      ? 'border-[#C8FF2E]/24 bg-[#1B2117]'
+                      : 'border-white/[0.075] bg-gradient-to-b from-[#222620] to-[#171A15]'
                   }`}
                 >
-                  <MerchantGlyph kind={tx.icon} active={showPrimaryCta || isOffsetDone} />
+                  <MerchantGlyph kind={tx.icon} active={hasSplit} />
                 </div>
 
                 <div className="flex min-w-0 flex-col gap-[2.5px]">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <span className="truncate text-[12.5px] font-semibold tracking-[-0.015em] text-[#F1F4EE]">
                       {merchantDisplay}
                     </span>
                     <StatusPill status={tx.status} />
                   </div>
 
-                  {/* Sub-row copy tailored to transaction status & offset state */}
                   {isPreAuth ? (
                     <span className="truncate text-[10.5px] text-amber-300/75">
                       {t.preAuthPendingHint}
@@ -194,33 +159,14 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                     <span className="truncate text-[10.5px] text-[#9EA79A]">
                       {t.refundRecreditedHint}
                     </span>
-                  ) : isOffsetDone && tx.offsetMode === 'auto' ? (
+                  ) : hasSplit ? (
                     <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
                       <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#C8FF2E]/[0.13] px-1.5 py-[1px] font-mono text-[9px] font-semibold text-[#C8FF2E]">
                         <Zap className="h-2.5 w-2.5 fill-[#C8FF2E]" />
-                        {t.autoSavedBadge(formatHkd(tx.offsetHkd))}
+                        {t.jekashSplitBadge(formatHkd(tx.offsetHkd))}
                       </span>
-                      <span className="text-[10.5px] text-[#9EA79A]">
-                        {t.netPaidInline(formatHkd(netPaid))}
-                      </span>
-                    </div>
-                  ) : isOffsetDone ? (
-                    <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
-                      <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-mono text-[9.5px] font-semibold text-[#C8FF2E]">
-                        <Check className="h-2.5 w-2.5" strokeWidth={3} />
-                        {t.offsetDoneInline(formatHkd(tx.offsetHkd))}
-                      </span>
-                      <span className="text-[10.5px] text-[#9EA79A]">
+                      <span className="text-[10.5px] text-[#A5AEA1]">
                         · {t.netPaidInline(formatHkd(netPaid))}
-                      </span>
-                    </div>
-                  ) : showPrimaryCta ? (
-                    <div className="flex items-center gap-1.5 tabular-nums">
-                      <span className="text-[11px] font-medium text-[#C4CBC0]">
-                        {formatOrigAmount(tx.currency, tx.amountOrig)}
-                      </span>
-                      <span className="whitespace-nowrap font-mono text-[9.5px] font-semibold text-[#C8FF2E]">
-                        {formatEarnLabel(tx.earnCurrency, tx.earnOrig, tx.ratePct)}
                       </span>
                     </div>
                   ) : (
@@ -236,48 +182,23 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                 </div>
               </div>
 
-              {/* Right Column: Vivid Offset CTA pill OR Amount + Earn */}
-              {showPrimaryCta ? (
-                <motion.button
-                  type="button"
-                  whileTap={canOffset ? { scale: 0.94 } : undefined}
-                  disabled={!canOffset}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (canOffset) onSelectTransaction(tx);
-                  }}
-                  className={`inline-flex h-[29px] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-[11px] font-display text-[10.5px] font-extrabold tracking-[-0.015em] tabular-nums transition-all ${
-                    canOffset
-                      ? 'bg-[#C8FF2E] text-[#090C06] shadow-[0_4px_14px_rgba(200,255,46,0.24)] hover:bg-[#D2FF54]'
-                      : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#666E63]'
+              {/* Right Column: Gross Amount + JEKash Earned */}
+              <div className="flex shrink-0 flex-col items-end gap-[2px] tabular-nums">
+                <span
+                  className={`text-[12.5px] font-semibold tracking-[-0.01em] ${
+                    isRefund ? 'text-[#C8FF2E]' : 'text-[#F3F6F0]'
                   }`}
                 >
-                  {canOffset
-                    ? t.offsetCta(formatHkd(maxApplicable, false))
-                    : t.minHkd1Pill}
-                </motion.button>
-              ) : (
-                <div className="flex shrink-0 flex-col items-end gap-[2px] tabular-nums">
-                  <span
-                    className={`text-[12.5px] font-semibold tracking-[-0.01em] ${
-                      isRefund
-                        ? 'text-[#C8FF2E]'
-                        : isOffsetDone
-                          ? 'text-[#B6BDB2]'
-                          : 'text-[#F3F6F0]'
-                    }`}
-                  >
-                    {isRefund
-                      ? `+${formatOrigAmount(tx.currency, tx.amountOrig)}`
-                      : `-${formatOrigAmount(tx.currency, tx.amountOrig)}`}
+                  {isRefund
+                    ? `+${formatOrigAmount(tx.currency, tx.amountOrig)}`
+                    : `-${formatOrigAmount(tx.currency, tx.amountOrig)}`}
+                </span>
+                {tx.earnOrig > 0 && !isRefund && (
+                  <span className="font-mono text-[9.5px] font-semibold text-[#C8FF2E]">
+                    {formatEarnLabel(tx.earnCurrency, tx.earnOrig)}
                   </span>
-                  {tx.earnOrig > 0 && !isRefund && (
-                    <span className="font-mono text-[9.5px] font-semibold text-[#C8FF2E]">
-                      {formatEarnLabel(tx.earnCurrency, tx.earnOrig)}
-                    </span>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </motion.div>
           );
         })}

@@ -57,10 +57,9 @@ export interface Transaction {
   status: TxStatus;
   fundingSourceId: FundingSourceId;
   offsetHkd: number;
-  offsetMode?: 'manual' | 'auto';
+  offsetMode?: 'auto' | 'next-spend';
   offsetBreakdown?: string;
   isRefund?: boolean;
-  featured?: boolean;
 }
 
 export interface JekCardItem {
@@ -99,10 +98,27 @@ export interface AutoSaveToast {
   merchant: string;
 }
 
+export interface CheckoutReceipt {
+  id: number;
+  merchantKey: MerchantKey;
+  merchant: string;
+  location: string;
+  grossHkd: number;
+  jekashAppliedHkd: number;
+  bankChargedHkd: number;
+  fundingSourceId: FundingSourceId;
+  currenciesUsedCount: number;
+  breakdownSummary: string;
+  earnCurrency: CurrencyCode;
+  earnOrig: number;
+  ratePct: number;
+  mode: 'auto' | 'next-spend';
+}
+
 export interface GoldenPathProgress {
   inspectedPool: boolean;
   simulatedCoffee: boolean;
-  completedManualOffset: boolean;
-  configuredRetention: boolean;
-  triggeredAutoOffsetEdge: boolean;
+  armedCheckoutOffset: boolean;
+  triggeredCheckoutSplit: boolean;
+  enabledApplePayOrBonus: boolean;
 }

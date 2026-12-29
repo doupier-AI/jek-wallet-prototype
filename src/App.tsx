@@ -4,8 +4,8 @@ import { Bell, FlaskConical, PanelRightOpen, SlidersHorizontal, Smartphone, Zap 
 import type {
   AutoOffsetThreshold,
   AutoSaveToast,
+  CheckoutReceipt,
   CurrencyPockets,
-  DrawBreakdown,
   DropHookPayload,
   FundingSourceId,
   GoldenPathProgress,
@@ -35,7 +35,8 @@ import { UnifiedJEKashCard } from './components/UnifiedJEKashCard';
 import { ActivityCard } from './components/ActivityCard';
 import { FloatingNavBar } from './components/FloatingNavBar';
 import { PoolBreakdownSheet } from './components/PoolBreakdownSheet';
-import { OffsetBottomSheet } from './components/OffsetBottomSheet';
+import { NextSpendActivationSheet } from './components/NextSpendActivationSheet';
+import { CheckoutSavingsSheet } from './components/CheckoutSavingsSheet';
 import { RideScreen } from './components/RideScreen';
 import { MeScreen } from './components/MeScreen';
 import { DemoSimulatorPanel } from './components/DemoSimulatorPanel';
@@ -71,9 +72,9 @@ function getInitialDemoMode(): boolean {
 const INITIAL_PROGRESS: GoldenPathProgress = {
   inspectedPool: false,
   simulatedCoffee: false,
-  completedManualOffset: false,
-  configuredRetention: false,
-  triggeredAutoOffsetEdge: false,
+  armedCheckoutOffset: false,
+  triggeredCheckoutSplit: false,
+  enabledApplePayOrBonus: false,
 };
 
 export function App() {
@@ -144,13 +145,16 @@ export function App() {
   );
   const [autoOffsetEnabled, setAutoOffsetEnabled] = useState(false);
   const [autoOffsetThreshold, setAutoOffsetThreshold] = useState<AutoOffsetThreshold>(10);
+  const [applyNextSpendArmed, setApplyNextSpendArmed] = useState(false);
+  const [hasCoffeePrompt, setHasCoffeePrompt] = useState(false);
   const [applePayDefault, setApplePayDefault] = useState(false);
   const [monthlySavedHkd, setMonthlySavedHkd] = useState(INITIAL_MONTHLY_SAVED_HKD);
   const [offsetCount, setOffsetCount] = useState(INITIAL_OFFSET_COUNT);
 
   // Overlays & Sheets
   const [poolSheetOpen, setPoolSheetOpen] = useState(false);
-  const [activeOffsetTx, setActiveOffsetTx] = useState<Transaction | null>(null);
+  const [activationSheetOpen, setActivationSheetOpen] = useState(false);
+  const [checkoutReceipt, setCheckoutReceipt] = useState<CheckoutReceipt | null>(null);
   const [dropHook, setDropHook] = useState<DropHookPayload | null>(null);
   const [lastDropHook, setLastDropHook] = useState<DropHookPayload>({
     id: 0,
@@ -162,7 +166,9 @@ export function App() {
   const [autoToast, setAutoToast] = useState<AutoSaveToast | null>(null);
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
 
-  // Pending toast queued to display immediately after <1s Drop Hook completes
+  // Post-Drop-Hook queued UI (Peak-End Savings Receipt OR Activation Prompt)
+  const pendingReceiptRef = useRef<CheckoutReceipt | null>(null);
+  const pendingOpenActivationRef = useRef<boolean>(false);
   const pendingToastRef = useRef<AutoSaveToast | null>(null);
   const seqRef = useRef(1);
   const [progress, setProgress] = useState<GoldenPathProgress>(INITIAL_PROGRESS);
@@ -206,6 +212,14 @@ export function App() {
 
   const handleDropHookComplete = useCallback(() => {
     setDropHook(null);
+    if (pendingReceiptRef.current) {
+      const receipt = pendingReceiptRef.current;
+      pendingReceiptRef.current = null;
+      setCheckoutReceipt(receipt);
+    } else if (pendingOpenActivationRef.current) {
+      pendingOpenActivationRef.current = false;
+      setActivationSheetOpen(true);
+    }
     if (pendingToastRef.current) {
       const toast = pendingToastRef.current;
       pendingToastRef.current = null;
@@ -213,7 +227,7 @@ export function App() {
     }
   }, []);
 
-  // Shared helper for all simulated card spends
+  // Shared At-Checkout Smart Split-Funding simulator for card spends
   const executeSimulatedSpend = useCallback(
     (kind: 'coffee' | 'taxi' | 'tokyo') => {
       const spec =
@@ -225,30 +239,44 @@ export function App() {
 
       // Close open sheets, focus Wallet tab & JEK Smart Card so user sees the hook + pool roll cleanly
       setPoolSheetOpen(false);
-      setActiveOffsetTx(null);
+      setActivationSheetOpen(false);
+      setCheckoutReceipt(null);
       setActiveTab('wallet');
       setActiveCardIndex(0);
 
-      // Check whether Auto-Offset fires on pre-spend spendable pool
+      const routedFundingId: FundingSourceId =
+        'forcedFundingId' in spec ? spec.forcedFundingId : primaryFundingId;
+
+      // At-Checkout Smart Split-Funding check (zero refund, zero funding-source switch)
       const currentSpendable = computeSpendableHkd(pockets);
-      const shouldAutoOffset =
+      const triggeredByAuto =
         autoOffsetEnabled &&
         currentSpendable >= MIN_OFFSET_HKD &&
         spec.amountHkd >= autoOffsetThreshold;
+      const triggeredByNextSpend =
+        !triggeredByAuto && applyNextSpendArmed && currentSpendable >= MIN_OFFSET_HKD;
+      const shouldSplitAtCheckout = triggeredByAuto || triggeredByNextSpend;
 
       let nextPockets: CurrencyPockets = { ...pockets };
-      let appliedAutoOffset = 0;
+      let appliedSplitHkd = 0;
       let breakdownStr: string | undefined;
+      let currenciesUsedCount = 0;
 
-      if (shouldAutoOffset) {
-        const autoTarget = round2(Math.min(spec.amountHkd, currentSpendable));
-        const draw = planCrossCurrencyDraw(pockets, autoTarget, spec.currency);
+      if (shouldSplitAtCheckout) {
+        const splitTarget = round2(Math.min(spec.amountHkd, currentSpendable));
+        const draw = planCrossCurrencyDraw(pockets, splitTarget, spec.currency);
         nextPockets = { ...draw.nextPockets };
-        appliedAutoOffset = draw.totalHkd;
+        appliedSplitHkd = draw.totalHkd;
         breakdownStr = formatBreakdownSummary(draw);
+        currenciesUsedCount =
+          (draw.hkdUsed > 0 ? 1 : 0) + (draw.jpyUsed > 0 ? 1 : 0) + (draw.usdUsed > 0 ? 1 : 0);
+
+        if (triggeredByNextSpend) {
+          setApplyNextSpendArmed(false);
+        }
       }
 
-      // Credit earned JEKash in original transaction currency (Clause 5.4)
+      // Credit new JEKash earned on gross spend in original transaction currency (Clause 5.4)
       if (spec.earnCurrency === 'HKD') {
         nextPockets.HKD = round2(nextPockets.HKD + spec.earnOrig);
       } else {
@@ -256,9 +284,6 @@ export function App() {
       }
 
       const idNum = ++seqRef.current;
-      const routedFundingId: FundingSourceId =
-        'forcedFundingId' in spec ? spec.forcedFundingId : primaryFundingId;
-
       const newTx: Transaction = {
         id: `tx-sim-${kind}-${idNum}`,
         merchantKey: spec.merchantKey,
@@ -276,30 +301,56 @@ export function App() {
         icon: spec.icon,
         status: spec.status,
         fundingSourceId: routedFundingId,
-        offsetHkd: appliedAutoOffset,
-        offsetMode: appliedAutoOffset > 0 ? 'auto' : undefined,
+        offsetHkd: appliedSplitHkd,
+        offsetMode:
+          appliedSplitHkd > 0 ? (triggeredByAuto ? 'auto' : 'next-spend') : undefined,
         offsetBreakdown: breakdownStr,
-        featured: appliedAutoOffset === 0,
       };
 
       setPockets(nextPockets);
-      setTransactions((prev) => [
-        newTx,
-        ...prev.map((tx) => ({ ...tx, featured: false })),
-      ]);
+      setTransactions((prev) => [newTx, ...prev]);
 
-      if (appliedAutoOffset > 0) {
-        setMonthlySavedHkd((prev) => round2(prev + appliedAutoOffset));
+      // Queue post-Drop-Hook UI (either Peak-End Savings Receipt OR Activation Sheet after Coffee)
+      if (appliedSplitHkd > 0) {
+        const bankDiff = round2(Math.max(0, spec.amountHkd - appliedSplitHkd));
+        setMonthlySavedHkd((prev) => round2(prev + appliedSplitHkd));
         setOffsetCount((prev) => prev + 1);
+        setHasCoffeePrompt(false);
+
+        pendingOpenActivationRef.current = false;
+        pendingReceiptRef.current = {
+          id: idNum,
+          merchantKey: spec.merchantKey,
+          merchant: spec.merchant,
+          location: spec.location,
+          grossHkd: spec.amountHkd,
+          jekashAppliedHkd: appliedSplitHkd,
+          bankChargedHkd: bankDiff,
+          fundingSourceId: routedFundingId,
+          currenciesUsedCount: Math.max(1, currenciesUsedCount),
+          breakdownSummary: breakdownStr ?? formatHkd(appliedSplitHkd),
+          earnCurrency: spec.earnCurrency,
+          earnOrig: spec.earnOrig,
+          ratePct: spec.ratePct,
+          mode: triggeredByAuto ? 'auto' : 'next-spend',
+        };
         pendingToastRef.current = {
           id: idNum,
-          savedHkd: appliedAutoOffset,
-          netPaidHkd: round2(Math.max(0, spec.amountHkd - appliedAutoOffset)),
+          savedHkd: appliedSplitHkd,
+          netPaidHkd: bankDiff,
           merchantKey: spec.merchantKey,
           merchant: spec.merchant,
         };
       } else {
+        pendingReceiptRef.current = null;
         pendingToastRef.current = null;
+        const postSpendable = computeSpendableHkd(nextPockets);
+        if (kind === 'coffee' && !autoOffsetEnabled && !applyNextSpendArmed && postSpendable >= MIN_OFFSET_HKD) {
+          setHasCoffeePrompt(true);
+          pendingOpenActivationRef.current = true;
+        } else {
+          pendingOpenActivationRef.current = false;
+        }
       }
 
       // Prepare & launch <1s JEKash Drop Hook
@@ -324,59 +375,48 @@ export function App() {
       setLastDropHook(hookPayload);
       setDropHook(hookPayload);
 
-      // Update Golden Path checklist progress
-      const postSpendable = computeSpendableHkd(nextPockets);
+      // Update 5-step Golden Path progress
       setProgress((prev) => ({
         ...prev,
         simulatedCoffee: prev.simulatedCoffee || kind === 'coffee',
-        triggeredAutoOffsetEdge:
-          prev.triggeredAutoOffsetEdge ||
-          (kind === 'taxi' && (appliedAutoOffset > 0 || postSpendable < MIN_OFFSET_HKD)),
+        triggeredCheckoutSplit: prev.triggeredCheckoutSplit || appliedSplitHkd > 0,
+        enabledApplePayOrBonus: prev.enabledApplePayOrBonus || kind === 'tokyo',
       }));
     },
-    [pockets, primaryFundingId, autoOffsetEnabled, autoOffsetThreshold]
-  );
-
-  const handleConfirmManualOffset = useCallback(
-    (tx: Transaction, amountHkd: number, draw: DrawBreakdown) => {
-      setPockets(draw.nextPockets);
-      setMonthlySavedHkd((prev) => round2(prev + amountHkd));
-      setOffsetCount((prev) => prev + 1);
-      setTransactions((prev) =>
-        prev.map((item) =>
-          item.id === tx.id
-            ? {
-                ...item,
-                offsetHkd: round2(item.offsetHkd + amountHkd),
-                offsetMode: 'manual',
-                offsetBreakdown: formatBreakdownSummary(draw),
-                featured: false,
-              }
-            : item
-        )
-      );
-      setProgress((prev) => ({ ...prev, completedManualOffset: true }));
-    },
-    []
+    [pockets, primaryFundingId, autoOffsetEnabled, autoOffsetThreshold, applyNextSpendArmed]
   );
 
   const handleToggleAutoOffset = useCallback((enabled: boolean) => {
     setAutoOffsetEnabled(enabled);
     if (enabled) {
-      setProgress((prev) => ({ ...prev, configuredRetention: true }));
+      setApplyNextSpendArmed(false);
+      setHasCoffeePrompt(false);
+      setProgress((prev) => ({ ...prev, armedCheckoutOffset: true }));
     }
+  }, []);
+
+  const handleToggleNextSpendArmed = useCallback(() => {
+    setApplyNextSpendArmed((prev) => {
+      const next = !prev;
+      if (next) {
+        setAutoOffsetEnabled(false);
+        setHasCoffeePrompt(false);
+        setProgress((p) => ({ ...p, armedCheckoutOffset: true }));
+      }
+      return next;
+    });
   }, []);
 
   const handleSetApplePayDefault = useCallback(() => {
     setApplePayDefault(true);
-    setProgress((prev) => ({ ...prev, configuredRetention: true }));
+    setProgress((prev) => ({ ...prev, enabledApplePayOrBonus: true }));
   }, []);
 
   const handleToggleApplePayDefault = useCallback(() => {
     setApplePayDefault((prev) => {
       const next = !prev;
       if (next) {
-        setProgress((p) => ({ ...p, configuredRetention: true }));
+        setProgress((p) => ({ ...p, enabledApplePayOrBonus: true }));
       }
       return next;
     });
@@ -385,7 +425,10 @@ export function App() {
   const handleReplayDropHook = useCallback(() => {
     const idNum = ++seqRef.current;
     setPoolSheetOpen(false);
-    setActiveOffsetTx(null);
+    setActivationSheetOpen(false);
+    setCheckoutReceipt(null);
+    pendingReceiptRef.current = null;
+    pendingOpenActivationRef.current = false;
     pendingToastRef.current = null;
     setDropHook({
       ...lastDropHook,
@@ -402,13 +445,18 @@ export function App() {
     setTransactions(INITIAL_TRANSACTIONS.map((tx) => ({ ...tx })));
     setAutoOffsetEnabled(false);
     setAutoOffsetThreshold(10);
+    setApplyNextSpendArmed(false);
+    setHasCoffeePrompt(false);
     setApplePayDefault(false);
     setMonthlySavedHkd(INITIAL_MONTHLY_SAVED_HKD);
     setOffsetCount(INITIAL_OFFSET_COUNT);
     setPoolSheetOpen(false);
-    setActiveOffsetTx(null);
+    setActivationSheetOpen(false);
+    setCheckoutReceipt(null);
     setDropHook(null);
     setAutoToast(null);
+    pendingReceiptRef.current = null;
+    pendingOpenActivationRef.current = false;
     pendingToastRef.current = null;
     setProgress(INITIAL_PROGRESS);
     setLastDropHook({
@@ -550,7 +598,12 @@ export function App() {
                 spendableHkd={spendableHkd}
                 autoOffsetEnabled={autoOffsetEnabled}
                 autoOffsetThreshold={autoOffsetThreshold}
+                applyNextSpendArmed={applyNextSpendArmed}
+                showActivatePrompt={hasCoffeePrompt}
                 onOpenPoolSheet={handleOpenPoolSheet}
+                onOpenActivationSheet={() => setActivationSheetOpen(true)}
+                onToggleAutoApply={handleToggleAutoOffset}
+                onToggleNextSpendArmed={handleToggleNextSpendArmed}
               />
             ) : (
               <FundingCardSummaryCard
@@ -562,11 +615,8 @@ export function App() {
 
             <ActivityCard
               transactions={transactions}
-              spendableHkd={spendableHkd}
               filterFundingId={isViewingJekCard ? undefined : activeCard.fundingId}
               maxRows={isViewingJekCard ? 4 : 8}
-              onSelectTransaction={setActiveOffsetTx}
-              onOpenPoolSheet={handleOpenPoolSheet}
               onSeeAllLedger={() => setActiveTab('me')}
             />
           </motion.div>
@@ -581,6 +631,7 @@ export function App() {
           >
             <RideScreen
               autoOffsetEnabled={autoOffsetEnabled}
+              applyNextSpendArmed={applyNextSpendArmed}
               spendableHkd={spendableHkd}
               onSimulateTaxiRide={() => executeSimulatedSpend('taxi')}
             />
@@ -605,7 +656,6 @@ export function App() {
               applePayDefault={applePayDefault}
               isDesktop={isDesktop}
               onOpenPoolSheet={handleOpenPoolSheet}
-              onSelectTransaction={setActiveOffsetTx}
               onToggleAutoOffset={handleToggleAutoOffset}
               onChangeThreshold={setAutoOffsetThreshold}
               onToggleApplePayDefault={handleToggleApplePayDefault}
@@ -625,19 +675,34 @@ export function App() {
         onClose={() => setPoolSheetOpen(false)}
       />
 
-      {/* Tap-to-Offset Bottom Sheet -> Tactile Stamp -> Peak-End Success Sheet */}
-      <OffsetBottomSheet
-        transaction={activeOffsetTx}
+      {/* At-Checkout Activation Sheet (Auto-Apply First vs Apply to Next Spend Only) */}
+      <NextSpendActivationSheet
+        open={activationSheetOpen}
         pockets={pockets}
         spendableHkd={spendableHkd}
-        autoOffsetEnabled={autoOffsetEnabled}
+        primaryFundingId={primaryFundingId}
         autoOffsetThreshold={autoOffsetThreshold}
-        applePayDefault={applePayDefault}
-        onConfirmOffset={handleConfirmManualOffset}
-        onToggleAutoOffset={handleToggleAutoOffset}
         onChangeThreshold={setAutoOffsetThreshold}
+        onEnableAutoApply={() => {
+          handleToggleAutoOffset(true);
+          setActivationSheetOpen(false);
+        }}
+        onArmNextSpendOnly={() => {
+          setApplyNextSpendArmed(true);
+          setAutoOffsetEnabled(false);
+          setHasCoffeePrompt(false);
+          setProgress((p) => ({ ...p, armedCheckoutOffset: true }));
+          setActivationSheetOpen(false);
+        }}
+        onClose={() => setActivationSheetOpen(false)}
+      />
+
+      {/* Peak-End At-Checkout Savings Receipt Sheet */}
+      <CheckoutSavingsSheet
+        receipt={checkoutReceipt}
+        applePayDefault={applePayDefault}
         onSetApplePayDefault={handleSetApplePayDefault}
-        onClose={() => setActiveOffsetTx(null)}
+        onClose={() => setCheckoutReceipt(null)}
       />
 
       {/* <1s JEKash Earn Drop Hook Fullscreen Overlay */}
@@ -796,6 +861,7 @@ export function App() {
                       primaryFundingId={primaryFundingId}
                       autoOffsetEnabled={autoOffsetEnabled}
                       autoOffsetThreshold={autoOffsetThreshold}
+                      applyNextSpendArmed={applyNextSpendArmed}
                       monthlySavedHkd={monthlySavedHkd}
                       progress={progress}
                       onSimulateCoffee={() => executeSimulatedSpend('coffee')}
@@ -888,6 +954,7 @@ export function App() {
                     primaryFundingId={primaryFundingId}
                     autoOffsetEnabled={autoOffsetEnabled}
                     autoOffsetThreshold={autoOffsetThreshold}
+                    applyNextSpendArmed={applyNextSpendArmed}
                     monthlySavedHkd={monthlySavedHkd}
                     progress={progress}
                     onSimulateCoffee={() => executeSimulatedSpend('coffee')}

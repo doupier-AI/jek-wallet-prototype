@@ -47,7 +47,7 @@ export const INITIAL_TRANSACTIONS: Transaction[] = [
     status: 'posted',
     fundingSourceId: 'mc-usd',
     offsetHkd: 22.0,
-    offsetMode: 'manual',
+    offsetMode: 'auto',
   },
   {
     id: 'tx-lawson',

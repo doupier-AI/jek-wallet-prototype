@@ -27,6 +27,7 @@ interface DemoSimulatorPanelProps {
   primaryFundingId: FundingSourceId;
   autoOffsetEnabled: boolean;
   autoOffsetThreshold: AutoOffsetThreshold;
+  applyNextSpendArmed: boolean;
   monthlySavedHkd: number;
   progress: GoldenPathProgress;
   onSimulateCoffee: () => void;
@@ -46,6 +47,7 @@ export const DemoSimulatorPanel: React.FC<DemoSimulatorPanelProps> = ({
   primaryFundingId,
   autoOffsetEnabled,
   autoOffsetThreshold,
+  applyNextSpendArmed,
   monthlySavedHkd,
   progress,
   onSimulateCoffee,
@@ -62,9 +64,9 @@ export const DemoSimulatorPanel: React.FC<DemoSimulatorPanelProps> = ({
   const steps = [
     { id: 1, label: t.goldenSteps[0], done: progress.inspectedPool },
     { id: 2, label: t.goldenSteps[1], done: progress.simulatedCoffee },
-    { id: 3, label: t.goldenSteps[2], done: progress.completedManualOffset },
-    { id: 4, label: t.goldenSteps[3], done: progress.configuredRetention },
-    { id: 5, label: t.goldenSteps[4], done: progress.triggeredAutoOffsetEdge },
+    { id: 3, label: t.goldenSteps[2], done: progress.armedCheckoutOffset },
+    { id: 4, label: t.goldenSteps[3], done: progress.triggeredCheckoutSplit },
+    { id: 5, label: t.goldenSteps[4], done: progress.enabledApplePayOrBonus },
   ];
 
   const completedCount = steps.filter((s) => s.done).length;
@@ -339,14 +341,20 @@ export const DemoSimulatorPanel: React.FC<DemoSimulatorPanelProps> = ({
           <div className="flex items-center justify-between">
             <span className="text-[#848C80]">
               {t.telemetryAutoOffset}{' '}
-              <strong className={autoOffsetEnabled ? 'text-[#C8FF2E]' : 'text-[#C4CBC0]'}>
+              <strong
+                className={
+                  autoOffsetEnabled || applyNextSpendArmed ? 'text-[#C8FF2E]' : 'text-[#C4CBC0]'
+                }
+              >
                 {autoOffsetEnabled
                   ? autoOffsetThreshold === 0
                     ? `${t.onWord} (${t.thresholdAll})`
                     : `${t.onWord} (${
                         autoOffsetThreshold === 10 ? t.thresholdTen : t.thresholdFifty
                       })`
-                  : t.offWord}
+                  : applyNextSpendArmed
+                    ? t.applyNextSpendArmedBtn
+                    : t.offWord}
               </strong>
             </span>
             <span className="text-[#848C80]">

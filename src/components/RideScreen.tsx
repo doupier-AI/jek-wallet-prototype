@@ -6,16 +6,19 @@ import { useI18n } from '../i18n/I18nContext';
 
 interface RideScreenProps {
   autoOffsetEnabled: boolean;
+  applyNextSpendArmed: boolean;
   spendableHkd: number;
   onSimulateTaxiRide: () => void;
 }
 
 export const RideScreen: React.FC<RideScreenProps> = ({
   autoOffsetEnabled,
+  applyNextSpendArmed,
   spendableHkd,
   onSimulateTaxiRide,
 }) => {
   const { t } = useI18n();
+  const isCheckoutArmed = autoOffsetEnabled || applyNextSpendArmed;
   return (
     <div className="flex flex-col gap-3.5 px-4 pb-28">
       <div className="basalt-card relative overflow-hidden rounded-[26px] p-5">
@@ -66,10 +69,10 @@ export const RideScreen: React.FC<RideScreenProps> = ({
           <span className="flex items-center gap-1.5 text-[#B6BDB2]">
             <Zap
               className={`h-3.5 w-3.5 shrink-0 ${
-                autoOffsetEnabled ? 'fill-[#C8FF2E] text-[#C8FF2E]' : 'text-[#6E766B]'
+                isCheckoutArmed ? 'fill-[#C8FF2E] text-[#C8FF2E]' : 'text-[#6E766B]'
               }`}
             />
-            {autoOffsetEnabled ? t.rideAutoOn(formatHkd(spendableHkd)) : t.rideAutoOff}
+            {isCheckoutArmed ? t.rideAutoOn(formatHkd(spendableHkd)) : t.rideAutoOff}
           </span>
           <span className="shrink-0 whitespace-nowrap font-mono text-[10.5px] font-semibold text-[#C8FF2E]">
             1.5% JEKash

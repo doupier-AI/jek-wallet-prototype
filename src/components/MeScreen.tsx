@@ -11,13 +11,7 @@ import {
 } from 'lucide-react';
 import type { AutoOffsetThreshold, FundingSourceId, Transaction } from '../types';
 import { useI18n } from '../i18n/I18nContext';
-import {
-  MIN_OFFSET_HKD,
-  formatEarnLabel,
-  formatHkd,
-  formatOrigAmount,
-  round2,
-} from '../utils/currency';
+import { formatEarnLabel, formatHkd, formatOrigAmount, round2 } from '../utils/currency';
 import { StatusPill } from './ActivityCard';
 
 type LedgerFilter = 'all' | 'hsbc' | 'mc' | 'offsets';
@@ -33,7 +27,6 @@ interface MeScreenProps {
   applePayDefault: boolean;
   isDesktop: boolean;
   onOpenPoolSheet: () => void;
-  onSelectTransaction: (tx: Transaction) => void;
   onToggleAutoOffset: (enabled: boolean) => void;
   onChangeThreshold: (threshold: AutoOffsetThreshold) => void;
   onToggleApplePayDefault: () => void;
@@ -57,7 +50,6 @@ export const MeScreen: React.FC<MeScreenProps> = ({
   applePayDefault,
   isDesktop,
   onOpenPoolSheet,
-  onSelectTransaction,
   onToggleAutoOffset,
   onChangeThreshold,
   onToggleApplePayDefault,
@@ -119,8 +111,6 @@ export const MeScreen: React.FC<MeScreenProps> = ({
     { id: 'mc', label: t.ledgerFilters.mc },
     { id: 'offsets', label: t.ledgerFilters.offsets },
   ];
-
-  const canOffset = spendableHkd >= MIN_OFFSET_HKD;
 
   return (
     <div className="flex flex-col gap-3.5 px-4 pb-28">
@@ -292,32 +282,24 @@ export const MeScreen: React.FC<MeScreenProps> = ({
           })}
         </div>
 
-        {/* Complete Scrollable Ledger Rows */}
+        {/* Complete Scrollable Read-Only Ledger Rows */}
         <div className="mt-1.5 flex max-h-[250px] flex-col overflow-y-auto screen-scroll pr-0.5">
           {filteredLedger.length === 0 ? (
             <div className="py-5 text-center text-[11px] text-[#7A8277]">{t.ledgerEmptyHint}</div>
           ) : (
             filteredLedger.map((tx) => {
               const m = t.merchants[tx.merchantKey];
-              const isOffsetDone = tx.offsetHkd > 0;
-              const isPreAuth = tx.status === 'pre-auth';
+              const hasSplit = tx.offsetHkd > 0;
               const isRefund = Boolean(tx.isRefund || tx.status === 'refunded');
-              const isOffsettable = !isOffsetDone && !isPreAuth && !isRefund && canOffset;
               const netPaid = round2(Math.max(0, tx.amountHkd - tx.offsetHkd));
 
               return (
                 <div
                   key={tx.id}
-                  onClick={() => {
-                    if (isOffsettable) onSelectTransaction(tx);
-                  }}
-                  role={isOffsettable ? 'button' : undefined}
-                  className={`flex items-center justify-between gap-2 border-b border-white/[0.05] py-2.5 last:border-b-0 ${
-                    isOffsettable ? 'cursor-pointer rounded-[10px] px-1 hover:bg-white/[0.025]' : 'px-1'
-                  }`}
+                  className="flex items-center justify-between gap-2 border-b border-white/[0.05] px-1 py-2.5 last:border-b-0"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate text-[12px] font-semibold text-[#F1F4EE]">
                         {m.name} · {m.location}
                       </span>
@@ -328,7 +310,7 @@ export const MeScreen: React.FC<MeScreenProps> = ({
                         {t.fundingShortLabels[tx.fundingSourceId]}
                       </span>
                       <span>· {t.timeLabels[tx.timeKey]}</span>
-                      {isOffsetDone && (
+                      {hasSplit && (
                         <span className="font-mono text-[9.5px] font-semibold text-[#C8FF2E]">
                           · {t.netPaidInline(formatHkd(netPaid))}
                         </span>
@@ -349,9 +331,9 @@ export const MeScreen: React.FC<MeScreenProps> = ({
                         ? `+${formatOrigAmount(tx.currency, tx.amountOrig)}`
                         : `-${formatOrigAmount(tx.currency, tx.amountOrig)}`}
                     </span>
-                    {isOffsetDone ? (
+                    {hasSplit ? (
                       <span className="font-mono text-[9px] font-semibold text-[#C8FF2E]">
-                        {t.offsetDoneInline(formatHkd(tx.offsetHkd))}
+                        {t.jekashSplitBadge(formatHkd(tx.offsetHkd))}
                       </span>
                     ) : tx.earnOrig > 0 ? (
                       <span className="font-mono text-[9px] font-semibold text-[#C8FF2E]">
